@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KidneyVision Dual-Model AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,700;1,9..144,300&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:        #0b0f1a;
+      --bg2:       #111827;
+      --bg3:       #1a2235;
+      --border:    #1e2d45;
+      --accent:    #3b82f6;
+      --accent2:   #06b6d4;
+      --unet:      #ef4444;
+      --swin:      #8b5cf6;
+      --low:       #22c55e;
+      --medium:    #f59e0b;
+      --high:      #ef4444;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --card-glow: 0 0 40px rgba(59,130,246,0.08);
+    }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--text); font-family: 'DM Sans', sans-serif;
+      min-height: 100vh; overflow-x: hidden;
+    }
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background-image: linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
+      background-size: 40px 40px; pointer-events: none; z-index: 0;
+    }
+
+    header {
+      position: relative; z-index: 10; display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 48px; border-bottom: 1px solid var(--border); backdrop-filter: blur(12px); background: rgba(11,15,26,0.8);
+    }
+    .logo { display: flex; align-items: center; gap: 12px; }
+    .logo-icon { width: 38px; height: 38px; background: linear-gradient(135deg, var(--accent), var(--accent2)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .logo-text { font-family: 'Fraunces', serif; font-size: 22px; font-weight: 700; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent2); }
+    .badge { font-family: 'DM Mono', monospace; font-size: 11px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 20px; color: var(--muted); letter-spacing: 1px; }
+
+    .hero { position: relative; z-index: 1; text-align: center; padding: 80px 24px 60px; }
+    .hero-tag { display: inline-block; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent2); border: 1px solid rgba(6,182,212,0.3); padding: 5px 16px; border-radius: 20px; margin-bottom: 24px; }
+    .hero h1 { font-family: 'Fraunces', serif; font-size: clamp(36px, 6vw, 64px); font-weight: 700; line-height: 1.05; letter-spacing: -2px; margin-bottom: 20px; }
+    .hero h1 em { font-style: italic; color: var(--accent2); }
+    .hero p { font-size: 18px; color: var(--muted); max-width: 600px; margin: 0 auto; line-height: 1.7; }
+
+    .main { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 0 24px 80px; }
+
+    .patient-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; padding: 32px 48px; margin-bottom: 32px; }
+    .patient-card h3 { font-family: 'Fraunces', serif; margin-bottom: 20px; font-size: 20px; }
+    .form-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 13px; color: var(--muted); font-family: 'DM Mono', monospace; }
+    .form-group input, .form-group select { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 12px 16px; color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 14px; outline: none; transition: border 0.2s; }
+    .form-group input:focus, .form-group select:focus { border-color: var(--accent); }
+
+    .upload-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; padding: 48px; box-shadow: var(--card-glow); margin-bottom: 32px; }
+    .drop-zone { border: 2px dashed var(--border); border-radius: 16px; padding: 60px 32px; text-align: center; cursor: pointer; transition: all 0.3s ease; position: relative; }
+    .drop-zone:hover, .drop-zone.drag-over { border-color: var(--accent); background: rgba(59,130,246,0.04); }
+    .drop-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+    .drop-icon { font-size: 48px; margin-bottom: 16px; display: block; }
+    .drop-text { font-size: 16px; color: var(--text); margin-bottom: 8px; }
+    .drop-sub { font-size: 13px; color: var(--muted); }
+
+    .preview-wrap { display: none; flex-direction: column; align-items: center; gap: 16px; }
+    .preview-wrap.show { display: flex; }
+    .preview-wrap img { max-height: 260px; max-width: 100%; border-radius: 12px; border: 1px solid var(--border); }
+    .file-info { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted); }
+
+    .controls { display: flex; align-items: center; gap: 20px; margin-top: 32px; flex-wrap: wrap; }
+    .spacing-wrap { display: flex; align-items: center; gap: 10px; background: var(--bg3); border: 1px solid var(--border); border-radius: 12px; padding: 10px 16px; }
+    .spacing-wrap label { font-size: 13px; color: var(--muted); white-space: nowrap; }
+    .spacing-wrap input { background: transparent; border: none; outline: none; color: var(--text); font-family: 'DM Mono', monospace; font-size: 14px; width: 60px; text-align: right; }
+    
+    .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 32px; border-radius: 12px; font-size: 15px; font-weight: 500; cursor: pointer; border: none; transition: all 0.2s ease; }
+    .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; }
+    .btn-primary:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(59,130,246,0.35); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-ghost { background: var(--bg3); color: var(--text); border: 1px solid var(--border); }
+    .btn-ghost:hover { border-color: var(--accent); color: var(--accent2); }
+
+    #loading { display: none; text-align: center; padding: 40px; }
+    #loading.show { display: block; }
+    .spinner { width: 48px; height: 48px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted); animation: pulse 1.5s ease infinite; }
+    @keyframes pulse { 0%,100%{opacity:.5} 50%{opacity:1} }
+
+    #results { display: none; animation: fadeUp 0.5s ease; }
+    #results.show { display: block; }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .results-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
+    .results-header h2 { font-family: 'Fraunces', serif; font-size: 28px; font-weight: 700; }
+
+    /* Best Model Banner */
+    .best-banner { border-radius: 16px; padding: 24px 28px; display: flex; align-items: center; gap: 20px; margin-bottom: 28px; background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.3); }
+    .best-banner h3 { font-size: 20px; font-weight: 700; margin-bottom: 4px; color: var(--accent2); }
+    .best-banner p { font-size: 14px; color: var(--muted); }
+
+    /* Diagnosis Banner (from best model) */
+    .severity-banner { border-radius: 16px; padding: 20px 28px; display: flex; align-items: center; gap: 20px; margin-bottom: 28px; border: 1px solid; }
+    .severity-banner.low    { background: rgba(34,197,94,0.08);  border-color: rgba(34,197,94,0.3);  }
+    .severity-banner.medium { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.3); }
+    .severity-banner.high   { background: rgba(239,68,68,0.08);  border-color: rgba(239,68,68,0.3);  }
+    .severity-dot { width: 16px; height: 16px; border-radius: 50%; flex-shrink: 0; }
+    .low  .severity-dot { background: var(--low); box-shadow: 0 0 10px var(--low); }
+    .medium .severity-dot { background: var(--medium); box-shadow: 0 0 10px var(--medium); }
+    .high .severity-dot { background: var(--high); box-shadow: 0 0 10px var(--high); }
+    .severity-content h4 { font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+    .severity-content p  { font-size: 14px; color: var(--muted); }
+
+    /* Metrics Grid */
+    .metrics-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+    .metric-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    .metric-label { font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 10px; }
+    .metric-value { font-family: 'Fraunces', serif; font-size: 32px; font-weight: 700; line-height: 1; }
+    .metric-unit { font-family: 'DM Mono', monospace; font-size: 13px; color: var(--muted); margin-top: 4px; }
+
+    /* Model Comparison Table */
+    .comp-section { background: var(--bg2); border: 1px solid var(--border); border-radius: 20px; padding: 28px; margin-bottom: 28px; }
+    .comp-title { font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--accent2); margin-bottom: 20px; }
+    .comp-table { width: 100%; border-collapse: collapse; text-align: left; }
+    .comp-table th, .comp-table td { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .comp-table th { font-family: 'DM Mono', monospace; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .comp-table td { font-size: 15px; font-weight: 500; }
+    .win-cell { color: var(--low); font-weight: 700; }
+
+    /* Images Grid */
+    .images-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 28px; }
+    .img-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+    .img-card-header { padding: 14px 18px; border-bottom: 1px solid var(--border); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+    .img-card img { width: 100%; display: block; aspect-ratio: 1; object-fit: cover; }
+
+    .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+    .error-box { display: none; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 12px; padding: 16px 20px; color: #fca5a5; font-size: 14px; margin-top: 16px; }
+    .error-box.show { display: block; }
+    footer { position: relative; z-index: 1; text-align: center; padding: 32px; border-top: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+
+    @media (max-width: 768px) {
+      header { padding: 16px 20px; }
+      .upload-card, .patient-card { padding: 28px 20px; }
+      .metrics-grid, .images-grid, .form-grid { grid-template-columns: 1fr; }
+      .controls { flex-direction: column; align-items: stretch; }
+      .btn { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🔬</div>
+    <div class="logo-text">Kidney<span>Vision</span></div>
+  </div>
+  <span class="badge">U-NET · SWIN-UNET</span>
+</header>
+
+<div class="hero">
+  <div class="hero-tag">Dual AI Models</div>
+  <h1>Compare & Detect <br>with <em>Precision</em></h1>
+  <p>Upload a CT scan. Our system runs both U-Net (ResNet34) and Swin-UNet simultaneously, compares the results, and provides an expert diagnosis based on the best performing model.</p>
+</div>
+
+<div class="main">
+  <div class="patient-card">
+    <h3>Patient Details (For Report)</h3>
+    <div class="form-grid">
+      <div class="form-group"><label>Patient Name</label><input type="text" id="pName" placeholder="e.g. Mr Bob"></div>
+      <div class="form-group"><label>Age</label><input type="number" id="pAge" placeholder="e.g. 23"></div>
+      <div class="form-group"><label>Sex</label>
+        <select id="pSex"><option>Male</option><option>Female</option><option>Other</option></select>
+      </div>
+      <div class="form-group"><label>Patient ID (PID)</label><input type="text" id="pId" placeholder="e.g. KV-001"></div>
+      <div class="form-group"><label>Referred By</label><input type="text" id="pRef" placeholder="e.g. Dr. Smith"></div>
+      <div class="form-group full"><label>Medical History</label><input type="text" id="pHist" placeholder="Brief history..."></div>
+    </div>
+  </div>
+
+  <div class="upload-card">
+    <div id="dropZone" class="drop-zone">
+      <input type="file" id="fileInput" accept="image/*" />
+      <span class="drop-icon">🩻</span>
+      <p class="drop-text">Drop your CT scan here</p>
+      <p class="drop-sub">Supports JPEG, PNG · Max 10 MB</p>
+    </div>
+    <div id="previewWrap" class="preview-wrap">
+      <img id="previewImg" src="" alt="Preview" />
+      <span id="fileInfo" class="file-info"></span>
+    </div>
+    <div id="errorBox" class="error-box"></div>
+    <div class="controls">
+      <div class="spacing-wrap">
+        <label>Pixel spacing</label>
+        <input type="number" id="pixelSpacing" value="0.5" min="0.1" max="2" step="0.1" />
+        <span style="color:var(--muted);font-size:13px">mm/px</span>
+      </div>
+      <button class="btn btn-primary" id="analyzeBtn" disabled onclick="analyze()">⚡ Dual Analyze</button>
+      <button class="btn btn-ghost" onclick="reset()" id="resetBtn" style="display:none">↺ New Scan</button>
+    </div>
+  </div>
+
+  <div id="loading">
+    <div class="spinner"></div>
+    <p class="loading-text">Running U-Net & Swin-UNet models…</p>
+  </div>
+
+  <div id="results">
+    <div class="results-header"><h2>Dual Model Analysis Results</h2></div>
+
+    <div class="best-banner">
+      <div class="logo-icon" style="flex-shrink:0;">👑</div>
+      <div>
+        <h3 id="bestModelTitle">Best Model: —</h3>
+        <p id="bestModelReason">—</p>
+      </div>
+    </div>
+
+    <!-- Images -->
+    <div class="images-grid">
+      <div class="img-card">
+        <div class="img-card-header">📷 Original CT</div>
+        <img id="rOriginal" src="" alt="Original" />
+      </div>
+      <div class="img-card">
+        <div class="img-card-header" style="color: var(--unet)">🔴 U-Net (ResNet34) Overlay</div>
+        <img id="rUnetOverlay" src="" alt="U-Net Overlay" />
+      </div>
+      <div class="img-card">
+        <div class="img-card-header" style="color: var(--swin)">🟣 Swin-UNet Overlay</div>
+        <img id="rSwinOverlay" src="" alt="Swin-UNet Overlay" />
+      </div>
+    </div>
+
+    <div class="comp-section">
+      <div class="comp-title">📊 Model Benchmark Comparison</div>
+      <table class="comp-table">
+        <thead>
+          <tr>
+            <th>Metric</th>
+            <th>U-Net (ResNet34)</th>
+            <th>Swin-UNet</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Dice Score (F1)</td>
+            <td id="cmpUnetDice">—</td>
+            <td id="cmpSwinDice">—</td>
+          </tr>
+          <tr>
+            <td>IoU (Jaccard)</td>
+            <td id="cmpUnetIou">—</td>
+            <td id="cmpSwinIou">—</td>
+          </tr>
+          <tr>
+            <td>Pixel Accuracy</td>
+            <td id="cmpUnetPacc">—</td>
+            <td id="cmpSwinPacc">—</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div id="severityBanner" class="severity-banner low">
+      <div class="severity-dot"></div>
+      <div class="severity-content">
+        <h4 id="severityTitle">—</h4>
+        <p id="severityAdvice">—</p>
+      </div>
+    </div>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Stone Pixels (Best Model)</div>
+        <div class="metric-value" id="mPixels">—</div>
+        <div class="metric-unit">pixels</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Stone Area</div>
+        <div class="metric-value" id="mArea">—</div>
+        <div class="metric-unit">mm²</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Est. Diameter</div>
+        <div class="metric-value" id="mDiam">—</div>
+        <div class="metric-unit">mm</div>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="downloadPdfBtn" onclick="downloadReport()">📄 Download Dual PDF Report</button>
+      <button class="btn btn-ghost" onclick="reset()">↺ Analyze Another</button>
+    </div>
+  </div>
+</div>
+
+<footer>KidneyVision · U-Net vs Swin-UNet Comparison · For research purposes only</footer>
+
+<script>
+  const API = "http://localhost:8000";
+  let selectedFile = null;
+
+  const fileInput  = document.getElementById("fileInput");
+  const dropZone   = document.getElementById("dropZone");
+  const previewWrap= document.getElementById("previewWrap");
+  const previewImg = document.getElementById("previewImg");
+  const fileInfo   = document.getElementById("fileInfo");
+  const analyzeBtn = document.getElementById("analyzeBtn");
+  const resetBtn   = document.getElementById("resetBtn");
+
+  fileInput.addEventListener("change", e => handleFile(e.target.files[0]));
+  dropZone.addEventListener("dragover", e => { e.preventDefault(); dropZone.classList.add("drag-over"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("drag-over"));
+  dropZone.addEventListener("drop", e => {
+    e.preventDefault(); dropZone.classList.remove("drag-over");
+    if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+  });
+
+  function handleFile(file) {
+    if (!file || !file.type.startsWith("image/")) { showError("Valid image required."); return; }
+    selectedFile = file;
+    previewImg.src = URL.createObjectURL(file);
+    fileInfo.textContent = `${file.name} · ${(file.size/1024).toFixed(1)} KB`;
+    dropZone.style.display = "none";
+    previewWrap.classList.add("show");
+    analyzeBtn.disabled = false;
+    resetBtn.style.display = "inline-flex";
+    hideError();
+  }
+
+  async function analyze() {
+    if (!selectedFile) return;
+    hideError();
+    document.getElementById("loading").classList.add("show");
+    document.getElementById("results").classList.remove("show");
+    analyzeBtn.disabled = true;
+
+    const spacing = parseFloat(document.getElementById("pixelSpacing").value) || 0.5;
+    const form = new FormData();
+    form.append("file", selectedFile);
+    form.append("pixel_spacing", spacing);
+
+    try {
+      const res = await fetch(`${API}/analyze?pixel_spacing=${spacing}`, { method: "POST", body: form });
+      if (!res.ok) { const err = await res.json(); throw new Error(err.detail || "Server error"); }
+      const data = await res.json();
+      renderResults(data);
+    } catch (err) {
+      showError(`Error: ${err.message}. Make sure backend is running.`);
+    } finally {
+      document.getElementById("loading").classList.remove("show");
+      analyzeBtn.disabled = false;
+    }
+  }
+
+  function renderResults(d) {
+    // Best model banner
+    document.getElementById("bestModelTitle").textContent = `Best Model: ${d.best_model}`;
+    const unetDice = (d.unet_dice_score * 100).toFixed(1);
+    const swinDice = (d.swin_dice_score * 100).toFixed(1);
+    document.getElementById("bestModelReason").textContent = `Selected based on highest Dice Score benchmark (${unetDice}% vs ${swinDice}%). The final diagnosis below is generated using the ${d.best_model} results.`;
+
+    // Images
+    document.getElementById("rOriginal").src = `data:image/jpeg;base64,${d.original_image}`;
+    document.getElementById("rUnetOverlay").src = `data:image/jpeg;base64,${d.unet_overlay_image}`;
+    document.getElementById("rSwinOverlay").src = `data:image/jpeg;base64,${d.swin_overlay_image}`;
+
+    // Comparison Table
+    function setCmp(unetId, swinId, unetVal, swinVal) {
+      const elU = document.getElementById(unetId);
+      const elS = document.getElementById(swinId);
+      elU.textContent = (unetVal * 100).toFixed(1) + "%";
+      elS.textContent = (swinVal * 100).toFixed(1) + "%";
+      elU.className = unetVal >= swinVal ? "win-cell" : "";
+      elS.className = swinVal > unetVal ? "win-cell" : "";
+    }
+    setCmp("cmpUnetDice", "cmpSwinDice", d.unet_dice_score, d.swin_dice_score);
+    setCmp("cmpUnetIou",  "cmpSwinIou",  d.unet_iou_score,  d.swin_iou_score);
+    setCmp("cmpUnetPacc", "cmpSwinPacc", d.unet_pixel_accuracy, d.swin_pixel_accuracy);
+
+    // Final Diagnosis
+    const banner = document.getElementById("severityBanner");
+    banner.className = `severity-banner ${d.final_severity_level}`;
+    document.getElementById("severityTitle").textContent = d.final_severity;
+    document.getElementById("severityAdvice").textContent = d.final_advice;
+    document.getElementById("mPixels").textContent = d.final_stone_pixels.toLocaleString();
+    document.getElementById("mArea").textContent   = d.final_stone_area_mm2.toFixed(2);
+    document.getElementById("mDiam").textContent   = d.final_estimated_diameter_mm.toFixed(2);
+
+    document.getElementById("results").classList.add("show");
+    document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  async function downloadReport() {
+    if (!selectedFile) return;
+    const btn = document.getElementById("downloadPdfBtn");
+    btn.textContent = "⏳ Generating Dual PDF…"; btn.disabled = true;
+
+    const spacing = parseFloat(document.getElementById("pixelSpacing").value) || 0.5;
+    const form = new FormData();
+    form.append("file", selectedFile);
+    form.append("pixel_spacing", spacing);
+    form.append("patient_name", document.getElementById("pName").value || "Mr Bob");
+    form.append("patient_age", document.getElementById("pAge").value || "23");
+    form.append("patient_sex", document.getElementById("pSex").value || "Male");
+    form.append("pid", document.getElementById("pId").value || "KV-001-77863");
+    form.append("ref_by", document.getElementById("pRef").value || "Self");
+    form.append("history", document.getElementById("pHist").value || "None");
+
+    try {
+      const res = await fetch(`${API}/report`, { method: "POST", body: form });
+      if (!res.ok) throw new Error("PDF generation failed");
+      const blob = await res.blob();
+      const url  = URL.createObjectURL(blob);
+      const a    = document.createElement("a");
+      a.href = url; a.download = "KidneyVision_Dual_Report.pdf"; a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showError(`PDF error: ${err.message}`);
+    } finally {
+      btn.textContent = "📄 Download Dual PDF Report"; btn.disabled = false;
+    }
+  }
+
+  function reset() {
+    selectedFile = null; fileInput.value = ""; previewImg.src = "";
+    previewWrap.classList.remove("show"); dropZone.style.display = "";
+    analyzeBtn.disabled = true; resetBtn.style.display = "none";
+    document.getElementById("results").classList.remove("show");
+    hideError(); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function showError(msg) {
+    const box = document.getElementById("errorBox");
+    box.textContent = msg; box.classList.add("show");
+  }
+  function hideError() { document.getElementById("errorBox").classList.remove("show"); }
+</script>
+</body>
+</html>
