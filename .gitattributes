@@ -1,0 +1,3 @@
+# Tell GitHub to ignore Jupyter Notebooks when calculating repository language statistics
+*.ipynb linguist-detectable=false
+backend/U_net.ipynb linguist-detectable=false
